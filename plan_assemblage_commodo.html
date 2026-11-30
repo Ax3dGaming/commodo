@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CommodoSimRacing — Plan Éclaté & Implantation Technique</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --surface: #0b1220;
+      --border: #334155;
+      --fg: #f1f5f9;
+      --muted: #94a3b8;
+      --primary: #3b82f6;
+      --primary-fg: #ffffff;
+      --code: #93c5fd;
+    }
+    body.light {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --surface: #f1f5f9;
+      --border: #cbd5e1;
+      --fg: #0f172a;
+      --muted: #475569;
+      --primary: #2563eb;
+      --primary-fg: #ffffff;
+      --code: #1d4ed8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 20px;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      font-size: 14px;
+      line-height: 1.45;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+    .container { max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+    header {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 12px; padding-bottom: 14px; border-bottom: 1px solid var(--border);
+    }
+    h1 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.01em; }
+    h2 { margin: 0; font-size: 16px; font-weight: 700; }
+    p { margin: 0; }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      color: var(--code); font-size: 12px;
+    }
+    .muted { color: var(--muted); font-size: 12px; }
+    .header-right { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    nav {
+      display: flex; gap: 6px; padding: 4px; border-radius: 10px;
+      background: var(--card); border: 1px solid var(--border); overflow-x: auto;
+    }
+    button {
+      font: inherit; cursor: pointer; border-radius: 7px; border: 1px solid var(--border);
+      background: var(--card); color: var(--fg); padding: 6px 11px; font-size: 12px;
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
+    }
+    button:hover { border-color: var(--primary); }
+    .tab-btn { border: none; background: transparent; color: var(--muted); font-weight: 500; white-space: nowrap; }
+    .tab-btn:hover { color: var(--fg); }
+    .tab-btn.active { background: var(--primary); color: var(--primary-fg); font-weight: 600; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 16px; display: flex; flex-direction: column; gap: 14px;
+    }
+    .toolbar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--border); font-size: 12px;
+    }
+    .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .grid-3 { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; align-items: start; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: center; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+    .step-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    @media (max-width: 900px) {
+      .grid-3, .grid-2 { grid-template-columns: 1fr; }
+      .grid-4 { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (max-width: 560px) {
+      .grid-4 { grid-template-columns: 1fr; }
+      body { padding: 12px; }
+    }
+    .panel {
+      border-radius: 10px; border: 1px solid var(--border);
+      background: var(--surface); padding: 14px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .blueprint-box {
+      border-radius: 10px; border: 1px solid var(--border); background: var(--surface);
+      padding: 10px; overflow-x: auto;
+      background-image:
+        linear-gradient(to right, rgba(148,163,184,0.12) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(148,163,184,0.12) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+    .badge {
+      display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 8px;
+      border-radius: 6px; background: var(--primary); color: var(--primary-fg);
+    }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .spec-row { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; }
+    .divider { border-top: 1px solid var(--border); padding-top: 10px; }
+    .hidden { display: none !important; }
+    .dot { display: inline-block; width: 11px; height: 11px; border-radius: 3px; vertical-align: middle; margin-right: 6px; }
+    input[type="range"] { accent-color: var(--primary); cursor: pointer; }
+    input[type="checkbox"] { accent-color: var(--primary); cursor: pointer; }
+    .part-hover { cursor: pointer; transition: filter 0.15s ease; }
+    .part-hover:hover { filter: brightness(1.16); }
+    svg { display: block; width: 100%; height: auto; }
+    svg text { user-select: none; }
+    .step-btn { text-align: left; padding: 6px 8px; font-size: 12px; }
+    .step-btn.active { background: var(--primary); color: var(--primary-fg); border-color: var(--primary); font-weight: 600; }
+  </style>
+</head>
+<body>
+  <div class="container">
+
+    <!-- En-tête -->
+    <header>
+      <div>
+        <h1>CommodoSimRacing — Plan Éclaté &amp; Implantation</h1>
+        <p class="muted" style="margin-top:4px;">
+          Fichier autonome hors-ligne · Synchronisé avec <code>script/config.py</code>, <code>schema_electrique.md</code> et <code>CommodoSimRacing.ino</code>
+        </p>
+      </div>
+      <div class="header-right">
+        <nav>
+          <button id="tab-exploded" class="tab-btn active" onclick="switchTab('exploded')">1. Vue Éclatée (Plan cassé)</button>
+          <button id="tab-layout" class="tab-btn" onclick="switchTab('layout')">2. Implantation &amp; Câblage</button>
+          <button id="tab-sim" class="tab-btn" onclick="switchTab('sim')">3. Cinématique &amp; Broches</button>
+        </nav>
+        <button id="theme-btn" onclick="toggleTheme()" title="Changer de thème">Mode clair</button>
+      </div>
+    </header>
+
+    <!-- =================================================================== -->
+    <!-- VUE 1 : PLAN ÉCLATÉ ISOMÉTRIQUE ("PLAN CASSÉ")                      -->
+    <!-- =================================================================== -->
+    <section id="view-exploded">
+      <div class="card">
+        <div class="toolbar">
+          <div class="row">
+            <label class="row muted" style="gap:8px;font-weight:500;">
+              Éclatement :
+              <input id="explode-slider" type="range" min="0" max="100" value="78" style="width:170px;" />
+              <span id="explode-val" class="mono" style="color:var(--fg);width:42px;">78 %</span>
+            </label>
+            <button onclick="setExplode(0)">Assemblé</button>
+            <button onclick="setExplode(80)">Plan cassé</button>
+          </div>
+          <span class="muted">Cliquez sur une pièce pour afficher son montage et sa visserie</span>
+        </div>
+
+        <div class="grid-3">
+          <div class="blueprint-box">
+            <svg id="svg-exploded" viewBox="0 0 820 500" style="min-width:580px;"></svg>
+          </div>
+
+          <div class="panel">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+              <span id="part-badge" class="badge">Étape 2</span>
+              <span id="part-file" class="muted mono">base_centrale.py</span>
+            </div>
+            <h2 id="part-title">Base centrale + Berceau Pro Micro</h2>
+            <p id="part-desc" class="muted" style="line-height:1.55;"></p>
+            <div id="part-specs" class="divider" style="display:flex;flex-direction:column;gap:6px;"></div>
+            <div class="divider">
+              <div class="muted" style="font-weight:600;margin-bottom:8px;">Étapes d'assemblage :</div>
+              <div id="step-list" class="step-grid"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- VUE 2 : IMPLANTATION INTERNE (CAPOTS RETIRÉS) & ROUTAGE FILS 28 AWG -->
+    <!-- =================================================================== -->
+    <section id="view-layout" class="hidden">
+      <div class="card">
+        <div class="toolbar">
+          <span style="font-weight:600;">Vue de face interne (capots retirés, échelle exacte en mm — vue conducteur)</span>
+          <div class="row" style="gap:14px;">
+            <label class="row" style="gap:5px;cursor:pointer;">
+              <input id="chk-wires" type="checkbox" checked onchange="renderLayout()" />
+              <span>Fils 28 AWG</span>
+            </label>
+            <label class="row" style="gap:5px;cursor:pointer;">
+              <input id="chk-screws" type="checkbox" checked onchange="renderLayout()" />
+              <span>Visserie M4 / M2</span>
+            </label>
+            <label class="row" style="gap:5px;cursor:pointer;">
+              <input id="chk-dims" type="checkbox" checked onchange="renderLayout()" />
+              <span>Cotes &amp; Repères</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="blueprint-box">
+          <svg id="svg-layout" viewBox="-245 -96 490 192" style="min-width:680px;"></svg>
+        </div>
+
+        <div class="grid-4">
+          <div class="panel" style="gap:6px;">
+            <div style="font-weight:600;font-size:13px;"><span class="dot" style="background:#2563eb;"></span>Arduino Pro Micro (bas)</div>
+            <p class="muted">Glissé verticalement (18 × 33 mm) entre les 2 guides internes. Port USB vers le bas (fenêtre 14 × 9 mm). Rails décalés sous le PCB pour dégager les broches soudées.</p>
+          </div>
+          <div class="panel" style="gap:6px;">
+            <div style="font-weight:600;font-size:13px;"><span class="dot" style="background:#ef4444;"></span>4 × Switchs KW12-3</div>
+            <p class="muted">Vissés en M2×12 (entraxe 9,5 mm) sur les plots surélevés en haut et bas des boîtiers pivots. Le galet pointe vers l'intérieur face aux 2 lobes de la came.</p>
+          </div>
+          <div class="panel" style="gap:6px;">
+            <div style="font-weight:600;font-size:13px;"><span class="dot" style="background:#10b981;"></span>2 × Encodeurs EC11 (bouts)</div>
+            <p class="muted">Insérés par la trappe arrière de la tête du bras (logement carré anti-rotation), canon M7 serré par l'avant, molette D-shaft emmanchée par-dessus l'écrou M7.</p>
+          </div>
+          <div class="panel" style="gap:6px;">
+            <div style="font-weight:600;font-size:13px;"><span class="dot" style="background:#f59e0b;"></span>Routage 4 fils 28 AWG / bras</div>
+            <p class="muted">Cheminent dans le canal creux (5,6 × 5,6 mm), sortent derrière le bras près du pivot (boucle souple), puis passent par les fenêtres latérales jusqu'au Pro Micro.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- VUE 3 : SIMULATEUR CINÉMATIQUE CAME / GALETS + BROCHES PRO MICRO    -->
+    <!-- =================================================================== -->
+    <section id="view-sim" class="hidden">
+      <div class="card">
+        <div class="grid-2" style="padding-bottom:14px;border-bottom:1px solid var(--border);align-items:stretch;">
+          <div class="panel">
+            <div style="display:flex;justify-content:space-between;font-size:12px;gap:8px;">
+              <span style="font-weight:600;">Bras Gauche (Clignotants / Phares)</span>
+              <span id="lbl-ang-g" class="mono" style="font-weight:700;color:var(--primary);">0° — Neutre</span>
+            </div>
+            <input id="sim-ang-g" type="range" min="-18" max="18" value="0" step="1" style="width:100%;" />
+            <div class="row" style="gap:6px;">
+              <button onclick="setSimAngle('g', -16)">Bas (-16° Cligno G)</button>
+              <button onclick="setSimAngle('g', 0)">Neutre (0°)</button>
+              <button onclick="setSimAngle('g', 16)">Haut (+16° Cligno D)</button>
+              <button onmousedown="pulsePin('4', 'Bouton 5 : Appel de phares')">Clic EC11 G</button>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div style="display:flex;justify-content:space-between;font-size:12px;gap:8px;">
+              <span style="font-weight:600;">Bras Droit (Essuie-glaces / Lave-glace)</span>
+              <span id="lbl-ang-d" class="mono" style="font-weight:700;color:var(--primary);">0° — Neutre</span>
+            </div>
+            <input id="sim-ang-d" type="range" min="-18" max="18" value="0" step="1" style="width:100%;" />
+            <div class="row" style="gap:6px;">
+              <button onclick="setSimAngle('d', -16)">Bas (-16° Essuie −)</button>
+              <button onclick="setSimAngle('d', 0)">Neutre (0°)</button>
+              <button onclick="setSimAngle('d', 16)">Haut (+16° Essuie +)</button>
+              <button onmousedown="pulsePin('9', 'Bouton 6 : Lave-glace')">Clic EC11 D</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="blueprint-box" style="display:flex;flex-direction:column;gap:8px;">
+            <div style="display:flex;justify-content:space-between;font-size:12px;gap:8px;">
+              <span class="muted" style="font-weight:600;">Zoom interne : Came, Crantage &amp; Galets KW12-3 (droit)</span>
+              <span id="sim-contact-badge" class="mono" style="font-weight:600;">Jeu au neutre : 1,76 mm</span>
+            </div>
+            <svg id="svg-cam-zoom" viewBox="42 -42 78 84" style="max-height:345px;"></svg>
+          </div>
+
+          <div class="panel">
+            <div style="display:flex;justify-content:space-between;font-size:12px;gap:8px;">
+              <span class="muted" style="font-weight:600;">Arduino Pro Micro (face composants, port USB en bas)</span>
+              <span id="sim-usb-badge" class="mono" style="font-weight:700;color:var(--primary);">USB HID : Repos</span>
+            </div>
+            <svg id="svg-promicro" viewBox="0 0 480 345" style="max-height:345px;"></svg>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <script>
+    const PARTS_INFO = {
+      platine: {
+        step: "Étape 1",
+        file: "platine_g29.py",
+        title: "Platine arrière modulable (G29 / Universelle)",
+        desc: "Se fixe à l'arrière sur le volant (4 trous oblongs entraxe 68 mm + bague de centrage G29). Reçoit 4 écrous M4 captifs côté arrière (-Z) qui servent d'interface universelle pour visser la base centrale.",
+        specs: [
+          ["Fixation volant", "4 × oblongs Ø6,2 mm (entraxe 68 mm, réglable)"],
+          ["Interface base", "4 × écrous hexagonaux M4 captifs (±32, ±34 mm)"],
+          ["Passage colonne", "Ø54 mm centré (modifiable dans config.py)"]
+        ]
+      },
+      base: {
+        step: "Étape 2",
+        file: "base_centrale.py",
+        title: "Base centrale + Berceau Pro Micro",
+        desc: "Se visse par l'avant sur la platine (4 × M4×14). Contient le compartiment bas de l'Arduino Pro Micro (sortie USB vers le bas), les canaux de câblage latéraux et les 2 oreilles M4 recevant les supports de pivot.",
+        specs: [
+          ["Fixation platine", "4 × vis M4×14 depuis l'avant (+Z → -Z)"],
+          ["Oreilles latérales", "4 × écrous M4 captifs (2 gauche, 2 droite)"],
+          ["Électronique", "Berceau Pro Micro 18 × 33 mm + fenêtre USB bas"]
+        ]
+      },
+      promicro: {
+        step: "Étape 3",
+        file: "arduino_pro_micro.py",
+        title: "Arduino Pro Micro (ATmega32U4)",
+        desc: "Se glisse verticalement dans le berceau inférieur de la base centrale, port USB vers le bas. Repose sur 2 rails intérieurs qui laissent la place libre aux broches soudées par-dessous.",
+        specs: [
+          ["Entrées utilisées", "Pins 2, 3, 4, 5, 6, 7, 8, 9, 10, 16 + GND"],
+          ["Résistances", "Aucune (INPUT_PULLUP interne activé)"],
+          ["Sortie câble", "Port USB aligné sur la fenêtre inférieure (-Y)"]
+        ]
+      },
+      pivots: {
+        step: "Étape 4",
+        file: "support_pivot.py",
+        title: "Supports de pivot (Gauche & Droit) + 4 × KW12-3",
+        desc: "S'emboîtent sur les oreilles latérales de la base centrale (2 × M4×14 par côté). Reçoivent chacun 2 micro-rupteurs KW12-3 sur plots surélevés (vis M2×12 + écrous M2 arrière) et intègrent la lame flexible de crantage à 3 positions.",
+        specs: [
+          ["Fixation base", "2 × vis M4×14 par côté sur les oreilles"],
+          ["Switchs KW12-3", "4 × KW12-3 montés par 8 × vis M2×12 + écrous M2"],
+          ["Crantage", "Lame flexible FDM + logement ressort Ø5 mm optionnel"]
+        ]
+      },
+      bras: {
+        step: "Étape 5",
+        file: "bras_commodo.py + encodeur_ec11.py",
+        title: "Bras creux (G/D) + 2 × Encodeurs EC11 + Molettes",
+        desc: "Chaque encodeur EC11 s'insère par la trappe arrière de la tête du bras, serré par son écrou M7 en bout. Les 4 fils 28 AWG traversent le bras creux et sortent près du pivot. Le bras s'enfile sur son axe M4×40 face aux galets KW12-3.",
+        specs: [
+          ["Pivot mécanique", "1 × vis M4×40 par bras + écrou Nylstop dans le capot"],
+          ["Encodeurs EC11", "Canon M7 dans perçage Ø7,2 mm + molette D-shaft"],
+          ["Câblage interne", "4 fils 28 AWG par bras (GND ponté C+SW2, A, B, SW)"]
+        ]
+      },
+      capots: {
+        step: "Étape 6",
+        file: "capots.py",
+        title: "Capots avant (Base + Pivots G/D) & Trappes EC11",
+        desc: "Ferment l'ensemble par l'avant (+Z) avec des vis M4×16 lamées (écrous M4 glissés dans les fentes captives ou inserts). Les capots pivots maintiennent aussi l'axe M4 des bras en double cisaillement pour zéro jeu.",
+        specs: [
+          ["Capot base", "4 × vis M4×16 lamées (têtes affleurantes)"],
+          ["Capots pivots G/D", "8 × vis M4×16 + logement écrou M4 axe pivot"],
+          ["Trappes EC11", "2 petites trappes clipsables à l'arrière des têtes"]
+        ]
+      }
+    };
+
+    function toggleTheme() {
+      const isLight = document.body.classList.toggle('light');
+      document.getElementById('theme-btn').textContent = isLight ? 'Mode sombre' : 'Mode clair';
+      renderExploded();
+      renderLayout();
+      renderSim();
+    }
+
+    function switchTab(name) {
+      ['exploded', 'layout', 'sim'].forEach(t => {
+        document.getElementById('view-' + t).classList.toggle('hidden', t !== name);
+        document.getElementById('tab-' + t).classList.toggle('active', t === name);
+      });
+      if (name === 'exploded') renderExploded();
+      if (name === 'layout') renderLayout();
+      if (name === 'sim') renderSim();
+    }
+
+    let activePartKey = 'base';
+
+    function selectPart(key) {
+      activePartKey = key;
+      const p = PARTS_INFO[key];
+      document.getElementById('part-badge').textContent = p.step;
+      document.getElementById('part-file').textContent = p.file;
+      document.getElementById('part-title').textContent = p.title;
+      document.getElementById('part-desc').textContent = p.desc;
+      document.getElementById('part-specs').innerHTML = p.specs.map(([k, v]) => `
+        <div class="spec-row">
+          <span class="muted">${k} :</span>
+          <span style="font-weight:500;text-align:right;">${v}</span>
+        </div>
+      `).join('');
+      renderStepList();
+      renderExploded();
+    }
+
+    function renderStepList() {
+      document.getElementById('step-list').innerHTML = Object.entries(PARTS_INFO).map(([k, p]) =>
+        `<button onclick="selectPart('${k}')" class="step-btn ${k === activePartKey ? 'active' : ''}">${p.step} · ${k.charAt(0).toUpperCase() + k.slice(1)}</button>`
+      ).join('');
+    }
+
+    function setExplode(v) {
+      document.getElementById('explode-slider').value = v;
+      renderExploded();
+    }
+
+    function iso(x, y, z) {
+      return [410 + x * 1.05 - z * 0.88, 265 - y * 1.05 + z * 0.56];
+    }
+
+    function isoBoxPath(x0, x1, y0, y1, z0, z1) {
+      const p = (x, y, z) => iso(x, y, z).map(n => n.toFixed(1)).join(',');
+      return {
+        front: `M${p(x0,y0,z1)} L${p(x1,y0,z1)} L${p(x1,y1,z1)} L${p(x0,y1,z1)} Z`,
+        top:   `M${p(x0,y1,z0)} L${p(x1,y1,z0)} L${p(x1,y1,z1)} L${p(x0,y1,z1)} Z`,
+        right: `M${p(x1,y0,z0)} L${p(x1,y0,z1)} L${p(x1,y1,z1)} L${p(x1,y1,z0)} Z`
+      };
+    }
+
+    function drawIsoBlock(x0, x1, y0, y1, z0, z1, colors, key, extra = '') {
+      const b = isoBoxPath(x0, x1, y0, y1, z0, z1);
+      const isSel = key === activePartKey;
+      const stroke = isSel ? '#f59e0b' : colors.stroke;
+      const sw = isSel ? 2.4 : 1.1;
+      return `
+        <g class="part-hover" onclick="selectPart('${key}')">
+          <path d="${b.top}" fill="${colors.top}" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round" />
+          <path d="${b.right}" fill="${colors.right}" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round" />
+          <path d="${b.front}" fill="${colors.front}" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round" />
+          ${extra}
+        </g>
+      `;
+    }
+
+    function drawIsoEllipse(cx, cy, cz, rx, ry, fill, stroke) {
+      const [px, py] = iso(cx, cy, cz);
+      return `<ellipse cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" rx="${(rx*1.02).toFixed(1)}" ry="${(ry*1.02).toFixed(1)}" fill="${fill}" stroke="${stroke}" stroke-width="1.2" />`;
+    }
+
+    function renderExploded() {
+      const e = Number(document.getElementById('explode-slider').value) / 100;
+      document.getElementById('explode-val').textContent = Math.round(e * 100) + ' %';
+
+      const zPlat  = -95 * e;
+      const zBase  = 0;
+      const zPM    = 34 * e;
+      const dxPiv  = 46 * e;
+      const zPiv   = 8 * e;
+      const zBras  = 66 * e;
+      const dxBras = 68 * e;
+      const dxMol  = 105 * e;
+      const zCap   = 118 * e;
+
+      const cPlatine = { front: '#64748b', top: '#94a3b8', right: '#475569', stroke: '#334155' };
+      const cBase    = { front: '#334155', top: '#475569', right: '#1e293b', stroke: '#0f172a' };
+      const cCapot   = { front: '#475569', top: '#64748b', right: '#334155', stroke: '#1e293b' };
+      const cPCB     = { front: '#2563eb', top: '#3b82f6', right: '#1d4ed8', stroke: '#1e3a8a' };
+      const cKW      = { front: '#dc2626', top: '#ef4444', right: '#b91c1c', stroke: '#7f1d1d' };
+      const cBras    = { front: '#1f2937', top: '#374151', right: '#111827', stroke: '#030712' };
+      const cEC11    = { front: '#10b981', top: '#34d399', right: '#059669', stroke: '#065f46' };
+      const cMol     = { front: '#e11d48', top: '#f43f5e', right: '#be123c', stroke: '#881337' };
+
+      let svg = '';
+      const [ax0, ay0] = iso(0, 0, zPlat - 22);
+      const [ax1, ay1] = iso(0, 0, zCap + 32);
+      svg += `<line x1="${ax0}" y1="${ay0}" x2="${ax1}" y2="${ay1}" stroke="#94a3b8" stroke-width="1.3" stroke-dasharray="6,4" />`;
+
+      for (const s of [-1, 1]) {
+        const xP = s * (82 + dxPiv);
+        const [px0, py0] = iso(xP, 0, zPiv - 10);
+        const [px1, py1] = iso(xP, 0, zCap + 18);
+        svg += `<line x1="${px0}" y1="${py0}" x2="${px1}" y2="${py1}" stroke="#f59e0b" stroke-width="1.1" stroke-dasharray="4,4" opacity="0.75" />`;
+      }
+
+      const platHole = drawIsoEllipse(0, 0, zPlat, 27, 27, 'var(--surface)', '#334155');
+      svg += drawIsoBlock(-57, 57, -68, 56, zPlat - 8, zPlat, cPlatine, 'platine', platHole);
+
+      const pivGx0 = -105 - dxPiv, pivGx1 = -48 - dxPiv;
+      svg += drawIsoBlock(pivGx0, pivGx1, -38, 38, zPiv, zPiv + 34, cBase, 'pivots');
+      svg += drawIsoBlock(-86 - dxPiv, -66 - dxPiv, 19, 29, zPiv + 17 + 16*e, zPiv + 23 + 16*e, cKW, 'pivots');
+      svg += drawIsoBlock(-86 - dxPiv, -66 - dxPiv, -29, -19, zPiv + 17 + 16*e, zPiv + 23 + 16*e, cKW, 'pivots');
+
+      const baseHole = drawIsoEllipse(0, 0, zBase + 34, 27, 27, 'var(--surface)', '#0f172a');
+      svg += drawIsoBlock(-60.5, -48, -26, 26, zBase, zBase + 8, cBase, 'base');
+      svg += drawIsoBlock(48, 60.5, -26, 26, zBase, zBase + 8, cBase, 'base');
+      svg += drawIsoBlock(-48, 48, -68, 48, zBase, zBase + 34, cBase, 'base', baseHole);
+
+      const u = isoBoxPath(-4.5, 4.5, -66, -58.5, zBase + 9.5 + zPM, zBase + 13 + zPM);
+      const usbExtra = `<path d="${u.front}" fill="#cbd5e1" stroke="#334155" stroke-width="1"/>`;
+      svg += drawIsoBlock(-9, 9, -64.5, -31.5, zBase + 7.5 + zPM, zBase + 9.5 + zPM, cPCB, 'promicro', usbExtra);
+
+      const pivDx0 = 48 + dxPiv, pivDx1 = 105 + dxPiv;
+      svg += drawIsoBlock(pivDx0, pivDx1, -38, 38, zPiv, zPiv + 34, cBase, 'pivots');
+      svg += drawIsoBlock(66 + dxPiv, 86 + dxPiv, 19, 29, zPiv + 17 + 16*e, zPiv + 23 + 16*e, cKW, 'pivots');
+      svg += drawIsoBlock(66 + dxPiv, 86 + dxPiv, -29, -19, zPiv + 17 + 16*e, zPiv + 23 + 16*e, cKW, 'pivots');
+
+      svg += drawIsoBlock(-202 - dxBras, -82 - dxBras, -7.5, 7.5, zBras + 12, zBras + 27, cBras, 'bras');
+      svg += drawIsoBlock(-216 - dxBras - 14*e, -202 - dxBras - 14*e, -6, 6, zBras + 14, zBras + 25, cEC11, 'bras');
+      svg += drawIsoBlock(-235 - dxMol, -217 - dxMol, -11, 11, zBras + 10, zBras + 29, cMol, 'bras');
+
+      svg += drawIsoBlock(82 + dxBras, 202 + dxBras, -7.5, 7.5, zBras + 12, zBras + 27, cBras, 'bras');
+      svg += drawIsoBlock(202 + dxBras + 14*e, 216 + dxBras + 14*e, -6, 6, zBras + 14, zBras + 25, cEC11, 'bras');
+      svg += drawIsoBlock(217 + dxMol, 235 + dxMol, -11, 11, zBras + 10, zBras + 29, cMol, 'bras');
+
+      svg += drawIsoBlock(pivGx0, pivGx1, -38, 38, zCap + 34, zCap + 39.5, cCapot, 'capots');
+      const capHole = drawIsoEllipse(0, 0, zCap + 39.5, 27, 27, 'var(--surface)', '#1e293b');
+      svg += drawIsoBlock(-48, 48, -68, 48, zCap + 34, zCap + 39.5, cCapot, 'capots', capHole);
+      svg += drawIsoBlock(pivDx0, pivDx1, -38, 38, zCap + 34, zCap + 39.5, cCapot, 'capots');
+
+      const callouts = [
+        { pt: iso(55, 52, zPlat),              tx: 640, ty: 78,  txt: '1. Platine G29 (4×M4)', key: 'platine' },
+        { pt: iso(0, 48, zBase + 18),          tx: 470, ty: 44,  txt: '2. Base Centrale',      key: 'base' },
+        { pt: iso(0, -64, zBase + zPM),        tx: 345, ty: 468, txt: '3. Pro Micro (USB bas)', key: 'promicro' },
+        { pt: iso(85 + dxPiv, 38, zPiv + 22),  tx: 665, ty: 155, txt: '4. Pivots + 4×KW12-3 (M2)', key: 'pivots' },
+        { pt: iso(225 + dxMol, -10, zBras + 20), tx: 655, ty: 385, txt: '5. Bras creux + EC11 + Molette', key: 'bras' },
+        { pt: iso(-46, 48, zCap + 38),         tx: 145, ty: 105, txt: '6. Capots avant (M4×16)', key: 'capots' }
+      ];
+
+      callouts.forEach(c => {
+        const sel = c.key === activePartKey;
+        const col = sel ? '#f59e0b' : 'var(--fg)';
+        svg += `
+          <g class="part-hover" onclick="selectPart('${c.key}')">
+            <line x1="${c.pt[0].toFixed(1)}" y1="${c.pt[1].toFixed(1)}" x2="${c.tx}" y2="${c.ty}" stroke="${col}" stroke-width="${sel ? 2 : 1.1}" stroke-dasharray="3,2" />
+            <circle cx="${c.pt[0].toFixed(1)}" cy="${c.pt[1].toFixed(1)}" r="3.2" fill="${col}" />
+            <rect x="${c.tx - 84}" y="${c.ty - 14}" width="178" height="22" rx="5" fill="var(--card)" stroke="${col}" stroke-width="${sel ? 1.8 : 1}" />
+            <text x="${c.tx + 5}" y="${c.ty + 1}" text-anchor="middle" font-size="12" font-weight="${sel ? '700' : '500'}" fill="${col}">${c.txt}</text>
+          </g>
+        `;
+      });
+
+      document.getElementById('svg-exploded').innerHTML = svg;
+    }
+
+    function camPolygonPoints(cx, mirrorX, angleDeg) {
+      const pts = [];
+      const radRot = (angleDeg * Math.PI) / 180;
+      const cosR = Math.cos(radRot), sinR = Math.sin(radRot);
+      for (let i = 0; i <= 72; i++) {
+        const phi = -85 + (170 * i) / 72;
+        const absPhi = Math.abs(phi);
+        let r = 17.5;
+        if (absPhi <= 21) {
+          r = absPhi <= 18 ? 18.5 : 17.5 + (21 - absPhi) / 3;
+          for (const c of [0, 16, -16]) {
+            const d = Math.abs(phi - c);
+            if (d < 4.2) r -= 1.6 * 0.5 * (1 + Math.cos(Math.PI * d / 4.2));
+          }
+        }
+        for (const l of [32, -32]) {
+          const d = Math.abs(phi - l);
+          if (d < 11) r = Math.max(r, 17.5 + (21.2 - 17.5) * 0.5 * (1 + Math.cos(Math.PI * d / 11)));
+        }
+        const pr = (phi * Math.PI) / 180;
+        let lx = -r * Math.cos(pr);
+        let ly = r * Math.sin(pr);
+        if (mirrorX) lx = -lx;
+        const rx = lx * cosR - ly * sinR;
+        const ry = lx * sinR + ly * cosR;
+        pts.push(`${(cx + rx).toFixed(2)},${(-ry).toFixed(2)}`);
+      }
+      pts.push(`${cx.toFixed(2)},0`);
+      return pts.join(' ');
+    }
+
+    function renderLayout() {
+      const showWires  = document.getElementById('chk-wires').checked;
+      const showScrews = document.getElementById('chk-screws').checked;
+      const showDims   = document.getElementById('chk-dims').checked;
+
+      let svg = '';
+      svg += `<rect x="-57" y="-56" width="114" height="124" rx="5" fill="none" stroke="#64748b" stroke-width="0.9" stroke-dasharray="3,2" />`;
+      svg += `<rect x="-60.5" y="-26" width="121" height="52" rx="2" fill="#334155" fill-opacity="0.35" stroke="#475569" stroke-width="1" />`;
+      svg += `<rect x="-48" y="-48" width="96" height="116" rx="3" fill="#1e293b" fill-opacity="0.55" stroke="#64748b" stroke-width="1.3" />`;
+      svg += `<rect x="-44.5" y="30.5" width="89" height="34" rx="1.5" fill="var(--surface)" fill-opacity="0.65" stroke="#475569" stroke-width="0.8" />`;
+      svg += `<rect x="-7" y="64" width="14" height="5" fill="#f59e0b" fill-opacity="0.35" stroke="#f59e0b" stroke-width="0.9" />`;
+      svg += `<circle cx="0" cy="0" r="30.5" fill="#334155" stroke="#64748b" stroke-width="0.9" />`;
+      svg += `<circle cx="0" cy="0" r="27" fill="var(--surface)" stroke="#94a3b8" stroke-width="1.2" stroke-dasharray="3,2" />`;
+
+      for (const s of [-1, 1]) {
+        const x0 = s > 0 ? 48 : -105;
+        svg += `<rect x="${x0}" y="-38" width="57" height="76" rx="2.5" fill="#1e293b" fill-opacity="0.55" stroke="#64748b" stroke-width="1.3" />`;
+        const ix0 = s > 0 ? 51.5 : -101.5;
+        svg += `<rect x="${ix0}" y="-34.5" width="50" height="69" rx="1" fill="var(--surface)" fill-opacity="0.55" stroke="#475569" stroke-width="0.7" />`;
+        svg += `<rect x="${s > 0 ? 46 : -50}" y="-8" width="4" height="16" fill="#f59e0b" fill-opacity="0.3" stroke="#f59e0b" stroke-width="0.6" />`;
+
+        const bx0 = s > 0 ? 82 : -178;
+        svg += `<rect x="${bx0}" y="-7.2" width="96" height="14.4" rx="1.5" fill="#374151" stroke="#9ca3af" stroke-width="1" />`;
+        svg += `<rect x="${s > 0 ? 93 : -184}" y="-2.8" width="91" height="5.6" fill="var(--surface)" fill-opacity="0.7" stroke="#6b7280" stroke-width="0.5" stroke-dasharray="2,1" />`;
+
+        const tx0 = s > 0 ? 178 : -202;
+        svg += `<rect x="${tx0}" y="-12.5" width="24" height="25" rx="2" fill="#374151" stroke="#9ca3af" stroke-width="1" />`;
+        const ex0 = s > 0 ? 192.5 : -199;
+        svg += `<rect x="${ex0}" y="-6" width="6.5" height="12" fill="#10b981" stroke="#065f46" stroke-width="0.8" />`;
+        svg += `<rect x="${s > 0 ? 199 : -214}" y="-3.5" width="15" height="7" fill="#a7f3d0" stroke="#059669" stroke-width="0.6" />`;
+        const mx0 = s > 0 ? 203 : -221;
+        svg += `<rect x="${mx0}" y="-11.7" width="18" height="23.4" rx="2" fill="#e11d48" fill-opacity="0.82" stroke="#fda4af" stroke-width="0.9" />`;
+
+        svg += `<polygon points="${camPolygonPoints(s * 82, s < 0, 0)}" fill="#4b5563" stroke="#d1d5db" stroke-width="0.9" />`;
+        svg += `<circle cx="${s * 82}" cy="0" r="8" fill="#6b7280" stroke="#e5e7eb" stroke-width="0.9" />`;
+
+        const nx = s * 63.5, ax = s * 59;
+        svg += `<polyline points="${ax},-11 ${nx},0 ${ax},11" fill="none" stroke="#38bdf8" stroke-width="1.8" stroke-linejoin="round" />`;
+
+        for (const sy of [-1, 1]) {
+          const kx0 = s > 0 ? 66 : -86;
+          const ky0 = sy > 0 ? -29 : 19;
+          svg += `<rect x="${kx0}" y="${ky0}" width="20" height="10" rx="1" fill="#dc2626" fill-opacity="0.85" stroke="#fca5a5" stroke-width="0.8" />`;
+          const pivLx = s * 84, pivLy = sy > 0 ? -19 : 19;
+          const gx = s * 68, gy = sy > 0 ? -16 : 16;
+          svg += `<line x1="${pivLx}" y1="${pivLy}" x2="${gx}" y2="${gy}" stroke="#e2e8f0" stroke-width="1.1" />`;
+          svg += `<circle cx="${gx}" cy="${gy}" r="2" fill="#f8fafc" stroke="#0f172a" stroke-width="0.6" />`;
+        }
+      }
+
+      svg += `<rect x="-9" y="31.5" width="18" height="33" rx="1" fill="#2563eb" stroke="#93c5fd" stroke-width="1" />`;
+      svg += `<rect x="-4.5" y="58.5" width="9" height="7.5" rx="0.8" fill="#e2e8f0" stroke="#334155" stroke-width="0.7" />`;
+      svg += `<rect x="-4" y="42" width="8" height="8" transform="rotate(45 0 46)" fill="#1e293b" stroke="#60a5fa" stroke-width="0.5" />`;
+
+      if (showWires) {
+        svg += `<path d="M -193,0 L -94,0 C -84,0 -84,10 -74,10 L -40,10 L -40,48 L -9,48" fill="none" stroke="#f59e0b" stroke-width="1.6" stroke-linecap="round" />`;
+        svg += `<path d="M 193,0 L 94,0 C 84,0 84,10 74,10 L 40,10 L 40,48 L 9,48" fill="none" stroke="#f59e0b" stroke-width="1.6" stroke-linecap="round" />`;
+        svg += `<path d="M -76,-29 L -56,-29 L -56,-4 L -37,-4 L -37,54 L -9,54" fill="none" stroke="#38bdf8" stroke-width="1.1" stroke-dasharray="2.5,1.5" />`;
+        svg += `<path d="M -76,29 L -56,29 L -56,4 L -37,4" fill="none" stroke="#38bdf8" stroke-width="1.1" stroke-dasharray="2.5,1.5" />`;
+        svg += `<path d="M 76,-29 L 56,-29 L 56,-4 L 37,-4 L 37,54 L 9,54" fill="none" stroke="#38bdf8" stroke-width="1.1" stroke-dasharray="2.5,1.5" />`;
+        svg += `<path d="M 76,29 L 56,29 L 56,4 L 37,4" fill="none" stroke="#38bdf8" stroke-width="1.1" stroke-dasharray="2.5,1.5" />`;
+      }
+
+      if (showScrews) {
+        const drawBolt = (x, y, r, col) =>
+          `<circle cx="${x}" cy="${y}" r="${r}" fill="${col}" stroke="#0f172a" stroke-width="0.6" />`;
+        for (const sx of [-1, 1]) for (const sy of [-1, 1]) svg += drawBolt(sx * 32, sy * 34, 2.5, '#a855f7');
+        for (const sx of [-1, 1]) {
+          svg += drawBolt(sx * 41, -41, 2.5, '#eab308');
+          svg += drawBolt(sx * 41, 61, 2.5, '#eab308');
+        }
+        for (const sx of [-1, 1]) for (const sy of [-1, 1]) svg += drawBolt(sx * 54.5, sy * 18, 2.5, '#22c55e');
+        for (const sx of [-1, 1]) {
+          for (const sy of [-1, 1]) {
+            svg += drawBolt(sx * 55, sy * 31.5, 2.4, '#eab308');
+            svg += drawBolt(sx * 99, sy * 31.5, 2.4, '#eab308');
+          }
+          svg += drawBolt(sx * 82, 0, 2.6, '#f97316');
+          for (const sy of [-1, 1]) {
+            svg += drawBolt(sx * 71.25, sy * 26.5, 1.3, '#f8fafc');
+            svg += drawBolt(sx * 80.75, sy * 26.5, 1.3, '#f8fafc');
+          }
+        }
+      }
+
+      if (showDims) {
+        svg += `<text x="0" y="3" text-anchor="middle" font-size="8.5" font-weight="700" fill="var(--fg)">Ø54 mm</text>`;
+        svg += `<text x="0" y="13" text-anchor="middle" font-size="6.5" fill="var(--muted)">Colonne G29</text>`;
+        svg += `<text x="0" y="81" text-anchor="middle" font-size="7.5" font-weight="700" fill="#60a5fa">Pro Micro + Sortie USB (-Y)</text>`;
+        svg += `<text x="-76" y="-44" text-anchor="middle" font-size="7.5" font-weight="600" fill="var(--fg)">KW12-3 G (Clignos)</text>`;
+        svg += `<text x="76" y="-44" text-anchor="middle" font-size="7.5" font-weight="600" fill="var(--fg)">KW12-3 D (Essuie-glaces)</text>`;
+        svg += `<text x="-200" y="-21" text-anchor="middle" font-size="7.5" font-weight="600" fill="#10b981">EC11 G + Molette</text>`;
+        svg += `<text x="200" y="-21" text-anchor="middle" font-size="7.5" font-weight="600" fill="#10b981">EC11 D + Molette</text>`;
+        svg += `<text x="-140" y="21" text-anchor="middle" font-size="6.5" fill="#f59e0b">4 fils 28 AWG (canal creux)</text>`;
+        svg += `<text x="140" y="21" text-anchor="middle" font-size="6.5" fill="#f59e0b">4 fils 28 AWG (canal creux)</text>`;
+      }
+
+      document.getElementById('svg-layout').innerHTML = svg;
+    }
+
+    let pulsedPin = null, pulsedLabel = '', pulseTimer = null;
+
+    function pulsePin(pinStr, label) {
+      pulsedPin = pinStr;
+      pulsedLabel = label;
+      renderSim();
+      clearTimeout(pulseTimer);
+      pulseTimer = setTimeout(() => { pulsedPin = null; pulsedLabel = ''; renderSim(); }, 600);
+    }
+
+    function setSimAngle(side, deg) {
+      document.getElementById(side === 'g' ? 'sim-ang-g' : 'sim-ang-d').value = deg;
+      renderSim();
+    }
+
+    function renderSim() {
+      const angG = Number(document.getElementById('sim-ang-g').value);
+      const angD = Number(document.getElementById('sim-ang-d').value);
+
+      const kwGH = angG <= -12;
+      const kwGB = angG >= 12;
+      const kwDH = angD <= -12;
+      const kwDB = angD >= 12;
+
+      document.getElementById('lbl-ang-g').textContent =
+        `${angG > 0 ? '+' : ''}${angG}° — ${kwGB ? 'Clignotant Droit (Pin 6)' : kwGH ? 'Clignotant Gauche (Pin 5)' : 'Neutre'}`;
+      document.getElementById('lbl-ang-d').textContent =
+        `${angD > 0 ? '+' : ''}${angD}° — ${kwDB ? 'Essuie-glace + (Pin 16)' : kwDH ? 'Essuie-glace − (Pin 10)' : 'Neutre'}`;
+
+      const cBadge = document.getElementById('sim-contact-badge');
+      if (kwDH) { cBadge.textContent = 'CLIC ! Galet HAUT enfoncé (~1,9 mm)'; cBadge.style.color = '#ef4444'; }
+      else if (kwDB) { cBadge.textContent = 'CLIC ! Galet BAS enfoncé (~1,9 mm)'; cBadge.style.color = '#ef4444'; }
+      else { cBadge.textContent = 'Neutre — Jeu came/galet : 1,76 mm'; cBadge.style.color = 'var(--fg)'; }
+
+      let zsvg = '';
+      zsvg += `<rect x="48" y="-38" width="57" height="76" rx="2.5" fill="#1e293b" fill-opacity="0.45" stroke="#64748b" stroke-width="1.2" />`;
+      zsvg += `<rect x="101.5" y="-16.5" width="4.5" height="33" fill="var(--surface)" stroke="#94a3b8" stroke-width="0.6" />`;
+
+      const distCran = Math.min(Math.abs(angD), Math.abs(angD - 16), Math.abs(angD + 16));
+      const flexShift = distCran > 2.5 ? -1.1 : 0;
+      zsvg += `<polyline points="59,-11.5 ${(63.6 + flexShift).toFixed(1)},0 59,11.5" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linejoin="round" />`;
+      zsvg += `<rect x="52.5" y="-2.7" width="5.5" height="5.4" fill="none" stroke="#38bdf8" stroke-width="0.7" stroke-dasharray="1.5,1" />`;
+
+      zsvg += `<g transform="rotate(${-angD} 82 0)">`;
+      zsvg += `<rect x="82" y="-7.2" width="38" height="14.4" rx="1.5" fill="#374151" stroke="#cbd5e1" stroke-width="0.9" />`;
+      zsvg += `<polygon points="${camPolygonPoints(82, false, 0)}" fill="#4b5563" stroke="#f8fafc" stroke-width="1" />`;
+      zsvg += `<circle cx="82" cy="0" r="8" fill="#6b7280" stroke="#f8fafc" stroke-width="0.9" />`;
+      zsvg += `<circle cx="82" cy="0" r="2.2" fill="#f97316" />`;
+      zsvg += `</g>`;
+
+      const pressH = kwDH ? -1.8 : 0;
+      zsvg += `<rect x="66" y="-29" width="20" height="10" rx="1" fill="${kwDH ? '#ef4444' : '#7f1d1d'}" stroke="#fca5a5" stroke-width="0.9" />`;
+      zsvg += `<line x1="84" y1="-19" x2="68" y2="${-16 + pressH}" stroke="#f8fafc" stroke-width="1.3" />`;
+      zsvg += `<circle cx="68" cy="${-16 + pressH}" r="2.1" fill="${kwDH ? '#fde047' : '#e2e8f0'}" stroke="#0f172a" stroke-width="0.6" />`;
+      zsvg += `<text x="76" y="-31.5" text-anchor="middle" font-size="4.4" font-weight="700" fill="${kwDH ? '#ef4444' : 'var(--muted)'}">KW12 HAUT (Pin 10)${kwDH ? ' ★' : ''}</text>`;
+
+      const pressB = kwDB ? 1.8 : 0;
+      zsvg += `<rect x="66" y="19" width="20" height="10" rx="1" fill="${kwDB ? '#ef4444' : '#7f1d1d'}" stroke="#fca5a5" stroke-width="0.9" />`;
+      zsvg += `<line x1="84" y1="19" x2="68" y2="${16 + pressB}" stroke="#f8fafc" stroke-width="1.3" />`;
+      zsvg += `<circle cx="68" cy="${16 + pressB}" r="2.1" fill="${kwDB ? '#fde047' : '#e2e8f0'}" stroke="#0f172a" stroke-width="0.6" />`;
+      zsvg += `<text x="76" y="34.5" text-anchor="middle" font-size="4.4" font-weight="700" fill="${kwDB ? '#ef4444' : 'var(--muted)'}">KW12 BAS (Pin 16)${kwDB ? ' ★' : ''}</text>`;
+
+      document.getElementById('svg-cam-zoom').innerHTML = zsvg;
+
+      const activePins = new Set();
+      const activeMsgs = [];
+      if (kwGH) { activePins.add('5');  activeMsgs.push('Btn 2 (Cligno G)'); }
+      if (kwGB) { activePins.add('6');  activeMsgs.push('Btn 1 (Cligno D)'); }
+      if (kwDH) { activePins.add('10'); activeMsgs.push('Btn 4 (Essuie −)'); }
+      if (kwDB) { activePins.add('16'); activeMsgs.push('Btn 3 (Essuie +)'); }
+      if (pulsedPin) { activePins.add(pulsedPin); activeMsgs.push(pulsedLabel); }
+
+      document.getElementById('sim-usb-badge').textContent =
+        activeMsgs.length ? 'USB HID : ' + activeMsgs.join(' + ') : 'USB HID : Repos';
+
+      const leftPins = [
+        { p: '10',  fn: 'KW12 D Haut (Essuie −)', used: true },
+        { p: '16',  fn: 'KW12 D Bas (Essuie +)',  used: true },
+        { p: '14',  fn: 'Libre (extension)' },
+        { p: '15',  fn: 'Libre (extension)' },
+        { p: 'A0',  fn: 'Libre (extension)' },
+        { p: 'A1',  fn: 'Libre (extension)' },
+        { p: 'A2',  fn: 'Libre (extension)' },
+        { p: 'A3',  fn: 'Libre (extension)' },
+        { p: 'VCC', fn: '5V interne' },
+        { p: 'RST', fn: 'Reset' },
+        { p: 'GND', fn: 'Masse commune', gnd: true },
+        { p: 'RAW', fn: 'Non utilisé' }
+      ];
+      const rightPins = [
+        { p: '9',   fn: 'EC11 D · SW (Lave-gl.)', used: true },
+        { p: '8',   fn: 'EC11 D · B',             used: true },
+        { p: '7',   fn: 'EC11 D · A (INT4)',      used: true },
+        { p: '6',   fn: 'KW12 G Bas (Cligno D)',  used: true },
+        { p: '5',   fn: 'KW12 G Haut (Cligno G)', used: true },
+        { p: '4',   fn: 'EC11 G · SW (Phares)',   used: true },
+        { p: '3',   fn: 'EC11 G · B (INT0)',      used: true },
+        { p: '2',   fn: 'EC11 G · A (INT1)',      used: true },
+        { p: 'GND', fn: 'Masse commune', gnd: true },
+        { p: 'GND', fn: 'Masse commune', gnd: true },
+        { p: 'RX',  fn: 'Libre' },
+        { p: 'TX',  fn: 'Libre' }
+      ];
+
+      let psvg = '';
+      psvg += `<rect x="192" y="24" width="96" height="296" rx="8" fill="#1d4ed8" stroke="#60a5fa" stroke-width="2" />`;
+      psvg += `<rect x="216" y="294" width="48" height="36" rx="4" fill="#cbd5e1" stroke="#334155" stroke-width="1.5" />`;
+      psvg += `<text x="240" y="316" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">USB</text>`;
+      psvg += `<rect x="222" y="132" width="36" height="36" transform="rotate(45 240 150)" fill="#0f172a" stroke="#93c5fd" stroke-width="1.2" />`;
+      psvg += `<text x="240" y="154" text-anchor="middle" font-size="12" fill="#e2e8f0">32U4</text>`;
+
+      leftPins.forEach((item, i) => {
+        const y = 42 + i * 22;
+        const isAct = activePins.has(item.p);
+        const fill = isAct ? '#f59e0b' : item.gnd ? '#111827' : (item.used ? '#22c55e' : '#475569');
+        psvg += `<circle cx="204" cy="${y}" r="5.5" fill="${fill}" stroke="#f8fafc" stroke-width="${isAct ? 2 : 1}" />`;
+        psvg += `<text x="214" y="${y + 4}" font-size="11" font-weight="700" fill="#ffffff">${item.p}</text>`;
+        psvg += `<text x="184" y="${y + 4}" text-anchor="end" font-size="12" font-weight="${isAct ? '700' : '400'}" fill="${isAct ? '#f59e0b' : (item.used || item.gnd ? 'var(--fg)' : 'var(--muted)')}">${item.fn}</text>`;
+      });
+
+      rightPins.forEach((item, i) => {
+        const y = 42 + i * 22;
+        const isAct = activePins.has(item.p);
+        const fill = isAct ? '#f59e0b' : item.gnd ? '#111827' : (item.used ? '#22c55e' : '#475569');
+        psvg += `<circle cx="276" cy="${y}" r="5.5" fill="${fill}" stroke="#f8fafc" stroke-width="${isAct ? 2 : 1}" />`;
+        psvg += `<text x="266" y="${y + 4}" text-anchor="end" font-size="11" font-weight="700" fill="#ffffff">${item.p}</text>`;
+        psvg += `<text x="296" y="${y + 4}" text-anchor="start" font-size="12" font-weight="${isAct ? '700' : '400'}" fill="${isAct ? '#f59e0b' : (item.used || item.gnd ? 'var(--fg)' : 'var(--muted)')}">${item.fn}</text>`;
+      });
+
+      document.getElementById('svg-promicro').innerHTML = psvg;
+    }
+
+    document.getElementById('explode-slider').addEventListener('input', renderExploded);
+    document.getElementById('sim-ang-g').addEventListener('input', renderSim);
+    document.getElementById('sim-ang-d').addEventListener('input', renderSim);
+
+    selectPart('base');
+    renderLayout();
+    renderSim();
+  </script>
+</body>
+</html>
+

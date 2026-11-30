@@ -1,0 +1,19 @@
+# Environnements virtuels & cache Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Node.js / Site Vite
+website/node_modules/
+website/dist/
+
+# Fichiers CAO générés localement (reconstruits automatiquement par GitHub Actions)
+export/
+dist/
+_site/
+
+# Fichiers système / IDE temporaires
+.DS_Store
+Thumbs.db

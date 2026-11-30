@@ -1,0 +1,105 @@
+name: Build CAD & Publish Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: "Tag de release (ex: v1.0.0 — laisser vide pour un build de test sans publier de release)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout du dépôt
+        uses: actions/checkout@v4
+
+      - name: Installer les dépendances système (OpenCASCADE / CadQuery & zip)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libgl1 \
+            libglu1-mesa \
+            libxrender1 \
+            libglib2.0-0 \
+            zip
+
+      - name: Configurer Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Installer CadQuery
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Générer tous les fichiers STEP & STL + vérifications 3D
+        run: |
+          python script/export_all.py
+
+      - name: Préparer les archives ZIP + fichiers individuels STL/STEP + FeatureScript + Firmware
+        env:
+          INPUT_TAG: ${{ inputs.tag_name }}
+        run: |
+          mkdir -p dist
+
+          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            VERSION="${GITHUB_REF_NAME}"
+          elif [[ -n "${INPUT_TAG}" ]]; then
+            VERSION="${INPUT_TAG}"
+          else
+            VERSION="dev-${GITHUB_SHA::7}"
+          fi
+          echo "RELEASE_VERSION=${VERSION}" >> "$GITHUB_ENV"
+
+          # 1. Archives ZIP complètes (tous les STL et tous les STEP)
+          (cd export/stl && zip -r "../../dist/CommodoSimRacing-STL-${VERSION}.zip" ./*.stl)
+          (cd export/step && zip -r "../../dist/CommodoSimRacing-STEP-${VERSION}.zip" ./*.step)
+
+          # 2. Copie de chaque fichier STL et STEP individuel pour téléchargement unitaire depuis le site
+          cp export/stl/*.stl dist/
+          cp export/step/*.step dist/
+
+          # 3. Code Onshape FeatureScript (.fs) et firmware Arduino Pro Micro (.ino)
+          cp onshape/commodo_simracing.fs dist/commodo_simracing.fs
+          cp firmware/CommodoSimRacing/CommodoSimRacing.ino dist/CommodoSimRacing.ino
+
+          ls -lh dist/
+
+      - name: Sauvegarder les artefacts du workflow
+        uses: actions/upload-artifact@v4
+        with:
+          name: CommodoSimRacing-${{ env.RELEASE_VERSION }}
+          path: dist/*
+          retention-days: 30
+
+      - name: Publier la GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.tag_name != ''
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.RELEASE_VERSION }}
+          name: "CommodoSimRacing ${{ env.RELEASE_VERSION }}"
+          generate_release_notes: true
+          body: |
+            ## CommodoSimRacing — Release ${{ env.RELEASE_VERSION }}
+
+            ### Archives complètes (ZIP)
+            - **`CommodoSimRacing-STL-${{ env.RELEASE_VERSION }}.zip`** : Tous les fichiers `.stl` (pièces imprimables FDM + références + assemblage).
+            - **`CommodoSimRacing-STEP-${{ env.RELEASE_VERSION }}.zip`** : Tous les fichiers CAO `.step` individuels + assemblages multi-corps colorés.
+
+            ### Fichiers sources & unitaires
+            - **`commodo_simracing.fs`** : Script Onshape FeatureScript 2411 prêt à coller dans un Feature Studio.
+            - **`CommodoSimRacing.ino`** : Firmware USB HID 10 boutons pour Arduino Pro Micro.
+            - Tous les `.stl` et `.step` individuels sont également joints pour le téléchargement direct depuis le site GitHub Pages.
+          files: |
+            dist/*
